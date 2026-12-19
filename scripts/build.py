@@ -344,6 +344,10 @@ def build(args):
             f"{nice} $BUILDTOOLS_BINDIR/make {project} "
             f"-f $LKROOT/makefile -j {args.jobs}"
         )
+
+        if args.android_product is not None:
+            cmd = f"export ANDROID_PRODUCT={args.android_product};{cmd:s}"
+
         # Call envsetup.  If it fails, abort.
         envsetup = os.path.join(args.script_dir, "envsetup.sh")
         cmd = f"source {envsetup:s} && ({cmd:s})"
@@ -796,6 +800,11 @@ def main(default_config=None, emulator=True):
         help="Override the path to the directory of the script. This is for a "
              "workaround to support the Soong-built binary."
     )
+    parser.add_argument(
+        "--android-product",
+        type=str,
+        help="Name of the android product"
+    )
     args = parser.parse_args()
 
 
@@ -811,7 +820,15 @@ def main(default_config=None, emulator=True):
         if os.path.abspath(top).startswith("/google/cog"):
             # Cogfs is not meant to store build artifacts. Piggy-back on the
             # android out directory for build-root if we're running under cogfs.
-            args.build_root = os.path.join(top, "out", "build-root")
+            out = os.path.join(top, "out")
+            if not os.path.islink(out):
+                sys.stderr.write(
+                    f"ERROR: {out} does not exist or is not a symlink. "
+                    "Please run '. build/envsetup.sh' first as described in "
+                    "the trusty-build-and-test skill.\n"
+                )
+                sys.exit(1)
+            args.build_root = os.path.join(out, "build-root")
         else:
             args.build_root = os.path.join(top, "build-root")
 
